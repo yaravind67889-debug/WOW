@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NovaMind AI – Admin Dashboard</title>
+  <meta name="robots" content="noindex" />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet" />
+
+  <!-- Supabase CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root {
+      --bg-deep:        #07070f;
+      --bg-base:        #0d0d1a;
+      --bg-surface:     #131325;
+      --bg-elevated:    #1a1a30;
+      --bg-glass:       rgba(255,255,255,0.04);
+      --bg-glass-hover: rgba(255,255,255,0.07);
+
+      --accent-1:  #7c3aed;
+      --accent-2:  #06b6d4;
+      --accent-3:  #f472b6;
+      --accent-4:  #10b981;
+      --neon-glow: 0 0 20px rgba(124,58,237,0.4), 0 0 60px rgba(6,182,212,0.1);
+
+      --text-primary:   #f0f0ff;
+      --text-secondary: #9898b8;
+      --text-muted:     #5a5a7a;
+
+      --border:       rgba(255,255,255,0.08);
+      --border-glow:  rgba(124,58,237,0.35);
+
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-xl: 28px;
+
+      --sidebar-w: 240px;
+      --transition: 0.25s cubic-bezier(.4,0,.2,1);
+
+      --font-display: 'Syne', sans-serif;
+      --font-body:    'DM Sans', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { height: 100%; }
+    body {
+      height: 100%;
+      font-family: var(--font-body);
+      background: var(--bg-deep);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    /* Background orbs */
+    .bg-orb { position: fixed; border-radius: 50%; filter: blur(90px); opacity: 0.1; pointer-events: none; z-index: 0; }
+    .bg-orb-1 { width: 500px; height: 500px; background: radial-gradient(circle, var(--accent-1), transparent 70%); top: -200px; left: -200px; }
+    .bg-orb-2 { width: 400px; height: 400px; background: radial-gradient(circle, var(--accent-2), transparent 70%); bottom: -150px; right: -100px; }
+
+    /* ===== AUTH OVERLAY ===== */
+    #auth-overlay {
+      position: fixed; inset: 0; z-index: 1000;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(7,7,15,0.97); backdrop-filter: blur(20px);
+    }
+    #auth-overlay.hidden { display: none; }
+    .auth-box {
+      width: 380px; max-width: 92vw;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-glow);
+      border-radius: var(--radius-xl);
+      padding: 36px;
+      box-shadow: var(--neon-glow);
+      animation: slideUp 0.4s ease;
+    }
+    @keyframes slideUp { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+    .auth-header { text-align: center; margin-bottom: 28px; }
+    .auth-header .logo-mark {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 56px; height: 56px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      margin-bottom: 12px;
+      box-shadow: 0 0 30px rgba(124,58,237,0.5);
+    }
+    .auth-header .logo-mark svg { width: 26px; height: 26px; fill: white; }
+    .auth-header h2 {
+      font-family: var(--font-display); font-size: 1.4rem; font-weight: 800;
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .auth-header p { font-size: 0.82rem; color: var(--text-secondary); margin-top: 4px; }
+    .auth-box .form-group { margin-bottom: 14px; }
+    .auth-box label { display: block; font-size: 0.78rem; color: var(--text-secondary); margin-bottom: 5px; font-weight: 500; }
+    .auth-box input {
+      width: 100%; padding: 11px 14px;
+      background: var(--bg-glass); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); color: var(--text-primary);
+      font-family: var(--font-body); font-size: 0.9rem; outline: none; transition: var(--transition);
+    }
+    .auth-box input:focus { border-color: var(--accent-1); box-shadow: 0 0 0 3px rgba(124,58,237,0.15); }
+    .auth-box input::placeholder { color: var(--text-muted); }
+    .btn-primary {
+      width: 100%; padding: 12px;
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      border: none; border-radius: var(--radius-sm);
+      color: white; font-family: var(--font-body); font-size: 0.95rem; font-weight: 500;
+      cursor: pointer; transition: var(--transition);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(124,58,237,0.4); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+    .auth-error { color: #ef4444; font-size: 0.8rem; text-align: center; margin-top: 10px; min-height: 20px; }
+
+    /* ===== LAYOUT ===== */
+    #app { display: flex; height: 100vh; position: relative; z-index: 1; }
+
+    /* ===== SIDEBAR ===== */
+    #sidebar {
+      width: var(--sidebar-w); min-width: var(--sidebar-w);
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      height: 100vh; overflow: hidden; flex-shrink: 0;
+    }
+    .sidebar-brand {
+      padding: 20px 18px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 10px;
+    }
+    .brand-mark {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 14px rgba(124,58,237,0.4); flex-shrink: 0;
+    }
+    .brand-mark svg { width: 18px; height: 18px; fill: white; }
+    .brand-text { flex: 1; overflow: hidden; }
+    .brand-name { font-family: var(--font-display); font-size: 1rem; font-weight: 800;
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .brand-sub { font-size: 0.7rem; color: var(--text-muted); }
+
+    .nav-section-label { padding: 16px 18px 6px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 18px; cursor: pointer;
+      transition: var(--transition); border-left: 2px solid transparent;
+      font-size: 0.875rem; color: var(--text-secondary);
+    }
+    .nav-item:hover { background: var(--bg-glass-hover); color: var(--text-primary); }
+    .nav-item.active { background: var(--bg-glass-hover); color: var(--text-primary); border-left-color: var(--accent-1); }
+    .nav-item svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+    .sidebar-bottom {
+      margin-top: auto; border-top: 1px solid var(--border);
+      padding: 12px 10px;
+    }
+    .user-info {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 10px; border-radius: var(--radius-sm);
+    }
+    .user-avatar {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-3));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.78rem; font-weight: 700; color: white; flex-shrink: 0;
+    }
+    .user-details { flex: 1; overflow: hidden; }
+    .user-name  { font-size: 0.82rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .user-role  { font-size: 0.7rem; color: var(--text-muted); }
+    .btn-logout {
+      padding: 5px; background: none; border: none; cursor: pointer;
+      color: var(--text-muted); border-radius: 4px; transition: var(--transition);
+    }
+    .btn-logout:hover { color: #ef4444; }
+    .btn-logout svg { width: 15px; height: 15px; }
+
+    /* ===== MAIN CONTENT ===== */
+    #main {
+      flex: 1; display: flex; flex-direction: column;
+      height: 100vh; overflow: hidden;
+    }
+
+    /* Top bar */
+    #topbar {
+      display: flex; align-items: center; gap: 16px;
+      padding: 16px 24px; border-bottom: 1px solid var(--border);
+      background: rgba(13,13,26,0.6); backdrop-filter: blur(12px);
+      flex-shrink: 0;
+    }
+    #topbar h1 { font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; flex: 1; }
+    .refresh-btn {
+      padding: 8px 16px; border-radius: var(--radius-sm);
+      background: var(--bg-glass); border: 1px solid var(--border);
+      color: var(--text-secondary); font-family: var(--font-body); font-size: 0.82rem;
+      cursor: pointer; transition: var(--transition);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .refresh-btn:hover { background: var(--bg-glass-hover); color: var(--text-primary); }
+    .refresh-btn svg { width: 14px; height: 14px; }
+    .topbar-time { font-size: 0.8rem; color: var(--text-muted); }
+
+    /* Content area */
+    #content {
+      flex: 1; overflow-y: auto; padding: 24px;
+    }
+    #content::-webkit-scrollbar { width: 6px; }
+    #content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* Section visibility */
+    .section { display: none; }
+    .section.active { display: block; }
+
+    /* ===== STAT CARDS ===== */
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 16px; margin-bottom: 24px;
+    }
+    @media (max-width: 1100px) { .stats-grid { grid-template-columns: repeat(2,1fr); } }
+    @media (max-width: 600px)  { .stats-grid { grid-template-columns: 1fr; } }
+
+    .stat-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px 22px;
+      position: relative; overflow: hidden;
+      transition: var(--transition);
+    }
+    .stat-card:hover { border-color: var(--border-glow); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+    .stat-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    }
+    .stat-card.purple::before { background: linear-gradient(90deg, var(--accent-1), var(--accent-2)); }
+    .stat-card.cyan::before   { background: linear-gradient(90deg, var(--accent-2), var(--accent-4)); }
+    .stat-card.pink::before   { background: linear-gradient(90deg, var(--accent-3), var(--accent-1)); }
+    .stat-card.green::before  { background: linear-gradient(90deg, var(--accent-4), var(--accent-2)); }
+
+    .stat-label { font-size: 0.78rem; color: var(--text-muted); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 8px; }
+    .stat-value { font-family: var(--font-display); font-size: 2.2rem; font-weight: 800; color: var(--text-primary); line-height: 1; }
+    .stat-sub   { font-size: 0.78rem; color: var(--text-secondary); margin-top: 6px; display: flex; align-items: center; gap: 4px; }
+    .stat-sub .change { color: var(--accent-4); font-weight: 500; }
+    .stat-icon  {
+      position: absolute; top: 18px; right: 18px;
+      width: 40px; height: 40px; border-radius: var(--radius-sm);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.2rem;
+    }
+    .stat-icon.purple { background: rgba(124,58,237,0.15); }
+    .stat-icon.cyan   { background: rgba(6,182,212,0.15); }
+    .stat-icon.pink   { background: rgba(244,114,182,0.15); }
+    .stat-icon.green  { background: rgba(16,185,129,0.15); }
+
+    /* Skeleton loading */
+    .skeleton {
+      background: linear-gradient(90deg, var(--bg-elevated) 25%, var(--bg-glass-hover) 50%, var(--bg-elevated) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+      border-radius: 6px;
+    }
+    @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+    /* ===== CHARTS GRID ===== */
+    .charts-grid {
+      display: grid; grid-template-columns: 2fr 1fr;
+      gap: 16px; margin-bottom: 24px;
+    }
+    @media (max-width: 900px) { .charts-grid { grid-template-columns: 1fr; } }
+
+    .chart-card {
+      background: var(--bg-elevated); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 20px;
+    }
+    .chart-card h3 { font-family: var(--font-display); font-size: 0.95rem; font-weight: 700; margin-bottom: 16px; color: var(--text-primary); }
+
+    /* ===== TABLES ===== */
+    .table-card {
+      background: var(--bg-elevated); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 24px;
+    }
+    .table-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 20px; border-bottom: 1px solid var(--border);
+    }
+    .table-header h3 { font-family: var(--font-display); font-size: 0.95rem; font-weight: 700; }
+    .table-search-wrap {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .table-search {
+      padding: 7px 12px; background: var(--bg-glass);
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      color: var(--text-primary); font-family: var(--font-body); font-size: 0.82rem;
+      outline: none; transition: var(--transition); width: 200px;
+    }
+    .table-search:focus { border-color: var(--accent-1); }
+    .table-search::placeholder { color: var(--text-muted); }
+
+    table { width: 100%; border-collapse: collapse; }
+    thead tr { border-bottom: 1px solid var(--border); }
+    th {
+      padding: 12px 20px; text-align: left;
+      font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    td { padding: 14px 20px; font-size: 0.875rem; color: var(--text-secondary); border-bottom: 1px solid rgba(255,255,255,0.04); }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: var(--bg-glass); color: var(--text-primary); }
+    tbody tr { transition: var(--transition); }
+
+    .badge {
+      display: inline-flex; align-items: center;
+      padding: 3px 10px; border-radius: 20px; font-size: 0.72rem; font-weight: 600;
+    }
+    .badge.active  { background: rgba(16,185,129,0.15); color: #10b981; }
+    .badge.idle    { background: rgba(245,158,11,0.15);  color: #f59e0b; }
+    .badge.offline { background: rgba(239,68,68,0.15);   color: #ef4444; }
+
+    .action-btn {
+      padding: 5px 12px; border-radius: 6px; font-size: 0.76rem;
+      cursor: pointer; font-family: var(--font-body); border: none; transition: var(--transition);
+    }
+    .action-btn.danger  { background: rgba(239,68,68,0.1); color: #ef4444; border: 1px solid rgba(239,68,68,0.2); }
+    .action-btn.primary { background: rgba(124,58,237,0.1); color: var(--accent-1); border: 1px solid rgba(124,58,237,0.2); }
+    .action-btn:hover   { opacity: 0.8; transform: translateY(-1px); }
+
+    .empty-state {
+      padding: 48px 20px; text-align: center;
+      color: var(--text-muted); font-size: 0.875rem;
+    }
+    .empty-state .icon { font-size: 2.5rem; margin-bottom: 10px; }
+
+    /* ===== TOAST ===== */
+    #toast-container {
+      position: fixed; bottom: 24px; right: 24px; z-index: 9999;
+      display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+    }
+    .toast {
+      padding: 12px 18px; border-radius: var(--radius-md);
+      background: var(--bg-elevated); border: 1px solid var(--border);
+      color: var(--text-primary); font-size: 0.875rem;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      animation: toastIn 0.3s ease, toastOut 0.3s ease 2.7s forwards;
+      display: flex; align-items: center; gap: 10px; max-width: 320px;
+    }
+    .toast.success { border-color: #10b981; }
+    .toast.error   { border-color: #ef4444; }
+    @keyframes toastIn  { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:translateX(0)} }
+    @keyframes toastOut { from{opacity:1;transform:translateX(0)} to{opacity:0;transform:translateX(20px)} }
+
+    /* ===== CONFIRM MODAL ===== */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(8px);
+      z-index: 500; display: flex; align-items: center; justify-content: center;
+    }
+    .modal-backdrop.hidden { display: none; }
+    .modal {
+      background: var(--bg-elevated); border: 1px solid var(--border);
+      border-radius: var(--radius-xl); padding: 28px; width: 360px; max-width: 90vw;
+      animation: slideUp 0.25s ease;
+    }
+    .modal h3 { font-family: var(--font-display); font-size: 1.1rem; margin-bottom: 10px; }
+    .modal p  { font-size: 0.875rem; color: var(--text-secondary); margin-bottom: 20px; line-height: 1.5; }
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+    .btn-sm {
+      padding: 8px 18px; border-radius: var(--radius-sm); font-size: 0.83rem;
+      cursor: pointer; font-family: var(--font-body); border: none; transition: var(--transition);
+    }
+    .btn-sm.primary { background: linear-gradient(135deg,var(--accent-1),var(--accent-2)); color: white; }
+    .btn-sm.ghost   { background: var(--bg-glass); color: var(--text-secondary); border: 1px solid var(--border); }
+    .btn-sm.danger  { background: rgba(239,68,68,0.15); color: #ef4444; border: 1px solid rgba(239,68,68,0.3); }
+    .btn-sm:hover   { opacity: 0.85; }
+
+    /* ===== CONVERSATIONS ===== */
+    .conv-row td:first-child { max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .conv-response-preview { max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-muted); font-size: 0.8rem; }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      #sidebar { display: none; }
+      th, td { padding: 10px 12px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="bg-orb bg-orb-1"></div>
+<div class="bg-orb bg-orb-2"></div>
+
+<!-- Auth Overlay -->
+<div id="auth-overlay">
+  <div class="auth-box">
+    <div class="auth-header">
+      <div class="logo-mark"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></div>
+      <h2>Admin Panel</h2>
+      <p>Sign in to access the NovaMind dashboard</p>
+    </div>
+    <div class="form-group">
+      <label>Email</label>
+      <input type="email" id="admin-email" placeholder="admin@example.com" />
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="admin-pass" placeholder="••••••••" onkeydown="if(event.key==='Enter')adminLogin()" />
+    </div>
+    <button class="btn-primary" onclick="adminLogin()" id="admin-login-btn">Sign In</button>
+    <div class="auth-error" id="auth-error"></div>
+  </div>
+</div>
+
+<!-- Confirm Modal -->
+<div id="confirm-modal" class="modal-backdrop hidden">
+  <div class="modal">
+    <h3 id="confirm-title">Confirm Action</h3>
+    <p id="confirm-message">Are you sure?</p>
+    <div class="modal-actions">
+      <button class="btn-sm ghost" onclick="closeConfirm()">Cancel</button>
+      <button class="btn-sm danger" id="confirm-ok" onclick="executeConfirm()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast-container"></div>
+
+<!-- App -->
+<div id="app">
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-mark"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></div>
+      <div class="brand-text">
+        <div class="brand-name">NovaMind</div>
+        <div class="brand-sub">Admin Dashboard</div>
+      </div>
+    </div>
+
+    <div class="nav-section-label">Overview</div>
+    <div class="nav-item active" onclick="showSection('overview',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      Dashboard
+    </div>
+    <div class="nav-item" onclick="showSection('users',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      Users
+    </div>
+    <div class="nav-item" onclick="showSection('chats',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      Conversations
+    </div>
+    <div class="nav-item" onclick="showSection('analytics',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      Analytics
+    </div>
+
+    <div class="sidebar-bottom">
+      <div class="user-info">
+        <div class="user-avatar" id="admin-avatar">A</div>
+        <div class="user-details">
+          <div class="user-name" id="admin-name">Admin</div>
+          <div class="user-role">Administrator</div>
+        </div>
+        <button class="btn-logout" onclick="adminLogout()" title="Sign out">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main id="main">
+    <div id="topbar">
+      <h1 id="section-title">Dashboard</h1>
+      <button class="refresh-btn" onclick="refreshData()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.1"/></svg>
+        Refresh
+      </button>
+      <div class="topbar-time" id="topbar-time"></div>
+      <a href="index.html" style="font-size:0.82rem;color:var(--text-muted);text-decoration:none;display:flex;align-items:center;gap:4px">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        Back to App
+      </a>
+    </div>
+
+    <div id="content">
+
+      <!-- ========== OVERVIEW ========== -->
+      <div class="section active" id="section-overview">
+
+        <div class="stats-grid">
+          <div class="stat-card purple">
+            <div class="stat-icon purple">👥</div>
+            <div class="stat-label">Total Users</div>
+            <div class="stat-value skeleton" id="stat-users" style="height:38px;width:80px">&nbsp;</div>
+            <div class="stat-sub"><span class="change">Registered accounts</span></div>
+          </div>
+          <div class="stat-card cyan">
+            <div class="stat-icon cyan">💬</div>
+            <div class="stat-label">Total Chats</div>
+            <div class="stat-value skeleton" id="stat-chats" style="height:38px;width:80px">&nbsp;</div>
+            <div class="stat-sub"><span class="change">All-time messages</span></div>
+          </div>
+          <div class="stat-card pink">
+            <div class="stat-icon pink">📅</div>
+            <div class="stat-label">Today's Chats</div>
+            <div class="stat-value skeleton" id="stat-today" style="height:38px;width:80px">&nbsp;</div>
+            <div class="stat-sub"><span class="change">Last 24 hours</span></div>
+          </div>
+          <div class="stat-card green">
+            <div class="stat-icon green">⚡</div>
+            <div class="stat-label">Avg. Per User</div>
+            <div class="stat-value skeleton" id="stat-avg" style="height:38px;width:80px">&nbsp;</div>
+            <div class="stat-sub"><span class="change">Chats per user</span></div>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="chart-card">
+            <h3>Conversations Over Time (Last 7 Days)</h3>
+            <canvas id="chart-timeline" height="200"></canvas>
+          </div>
+          <div class="chart-card">
+            <h3>User Activity Distribution</h3>
+            <canvas id="chart-donut" height="200"></canvas>
+          </div>
+        </div>
+
+        <!-- Recent Conversations preview -->
+        <div class="table-card">
+          <div class="table-header">
+            <h3>Recent Conversations</h3>
+          </div>
+          <table>
+            <thead><tr><th>User</th><th>Message</th><th>AI Response</th><th>Time</th></tr></thead>
+            <tbody id="recent-chats-tbody"><tr><td colspan="4" class="empty-state"><div class="icon">⏳</div>Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ========== USERS ========== -->
+      <div class="section" id="section-users">
+        <div class="table-card">
+          <div class="table-header">
+            <h3>All Users</h3>
+            <div class="table-search-wrap">
+              <input type="text" class="table-search" placeholder="Search users…" oninput="filterTable('users-tbody',this.value,[0,1])" />
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>ID</th><th>Email</th><th>Name</th><th>Joined</th><th>Chats</th><th>Actions</th></tr></thead>
+            <tbody id="users-tbody"><tr><td colspan="6" class="empty-state"><div class="icon">⏳</div>Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ========== CHATS ========== -->
+      <div class="section" id="section-chats">
+        <div class="table-card">
+          <div class="table-header">
+            <h3>All Conversations</h3>
+            <div class="table-search-wrap">
+              <input type="text" class="table-search" placeholder="Search messages…" oninput="filterTable('chats-tbody',this.value,[0,1,2])" />
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>User</th><th>Message</th><th>AI Response</th><th>Date</th><th>Actions</th></tr></thead>
+            <tbody id="chats-tbody"><tr><td colspan="5" class="empty-state"><div class="icon">⏳</div>Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ========== ANALYTICS ========== -->
+      <div class="section" id="section-analytics">
+        <div class="stats-grid" style="grid-template-columns:repeat(2,1fr)">
+          <div class="chart-card">
+            <h3>Daily Chat Volume (30 Days)</h3>
+            <canvas id="chart-bar" height="220"></canvas>
+          </div>
+          <div class="chart-card">
+            <h3>Top Users by Chat Count</h3>
+            <canvas id="chart-users" height="220"></canvas>
+          </div>
+        </div>
+        <div class="stats-grid" style="margin-top:0">
+          <div class="stat-card purple">
+            <div class="stat-icon purple">📊</div>
+            <div class="stat-label">Peak Day</div>
+            <div class="stat-value" id="peak-day">—</div>
+            <div class="stat-sub">Highest chat day</div>
+          </div>
+          <div class="stat-card cyan">
+            <div class="stat-icon cyan">🔥</div>
+            <div class="stat-label">Streak</div>
+            <div class="stat-value" id="peak-streak">—</div>
+            <div class="stat-sub">Consecutive active days</div>
+          </div>
+          <div class="stat-card pink">
+            <div class="stat-icon pink">📝</div>
+            <div class="stat-label">Avg Msg Length</div>
+            <div class="stat-value" id="avg-length">—</div>
+            <div class="stat-sub">Characters per message</div>
+          </div>
+          <div class="stat-card green">
+            <div class="stat-icon green">🌐</div>
+            <div class="stat-label">Sessions Today</div>
+            <div class="stat-value" id="sessions-today">—</div>
+            <div class="stat-sub">Unique chat sessions</div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </main>
+</div>
+
+<script>
+/* ================================================
+   CONFIG
+   ================================================ */
+const SUPABASE_URL     = "https://lrbenozamnggdwdndyvn.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxyYmVub3phbW5nZ2R3ZG5keXZuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk3MTU5MDAsImV4cCI6MjA5NTI5MTkwMH0.PDpsgkI_3UZJP5vjgscjUx3DPFS2xkwYu_2eUqkxVvM";
+
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+/* ================================================
+   STATE
+   ================================================ */
+let adminUser      = null;
+let allChats       = [];
+let allUsers       = [];
+let confirmCallback = null;
+let charts         = {};
+
+/* ================================================
+   INIT
+   ================================================ */
+(async () => {
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) { adminUser = session.user; onAdminLoggedIn(); }
+  else          { document.getElementById('auth-overlay').classList.remove('hidden'); }
+
+  sb.auth.onAuthStateChange((_e, session) => {
+    if (session) { adminUser = session.user; onAdminLoggedIn(); }
+  });
+})();
+
+function updateClock() {
+  document.getElementById('topbar-time').textContent = new Date().toLocaleString();
+}
+
+/* ================================================
+   AUTH
+   ================================================ */
+async function adminLogin() {
+  const email = document.getElementById('admin-email').value.trim();
+  const pass  = document.getElementById('admin-pass').value;
+  const errEl = document.getElementById('auth-error');
+  errEl.textContent = '';
+  if (!email || !pass) { errEl.textContent = 'Please enter email and password.'; return; }
+  const btn = document.getElementById('admin-login-btn');
+  btn.disabled = true; btn.textContent = 'Signing in…';
+  const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+  btn.disabled = false; btn.textContent = 'Sign In';
+  if (error) { errEl.textContent = error.message; return; }
+  adminUser = data.user;
+  onAdminLoggedIn();
+}
+async function adminLogout() {
+  await sb.auth.signOut();
+  location.reload();
+}
+function onAdminLoggedIn() {
+  document.getElementById('auth-overlay').classList.add('hidden');
+  const name = adminUser.user_metadata?.name || adminUser.email?.split('@')[0] || 'Admin';
+  document.getElementById('admin-name').textContent  = name;
+  document.getElementById('admin-avatar').textContent = name.slice(0,2).toUpperCase();
+  refreshData();
+}
+
+/* ================================================
+   NAVIGATION
+   ================================================ */
+function showSection(id, navEl) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('section-' + id).classList.add('active');
+  navEl.classList.add('active');
+  const titles = { overview: 'Dashboard', users: 'Users', chats: 'Conversations', analytics: 'Analytics' };
+  document.getElementById('section-title').textContent = titles[id] || id;
+  if (id === 'analytics') renderAnalyticsCharts();
+}
+
+/* ================================================
+   LOAD DATA
+   ================================================ */
+async function refreshData() {
+  await Promise.all([ loadStats(), loadUsers(), loadChats() ]);
+  showToast('Data refreshed', 'success', '✅');
+}
+
+async function loadStats() {
+  const { data: chatsData, error: ce } = await sb.from('chats').select('id, created_at');
+  const { data: usersData, error: ue } = await sb.from('users').select('id');
+
+  const totalChats = chatsData?.length || 0;
+  const totalUsers = usersData?.length || 0;
+
+  const today = new Date().toISOString().slice(0,10);
+  const todayChats = chatsData?.filter(c => c.created_at?.slice(0,10) === today).length || 0;
+  const avg = totalUsers > 0 ? (totalChats / totalUsers).toFixed(1) : '0';
+
+  setStatValue('stat-users', totalUsers);
+  setStatValue('stat-chats', totalChats);
+  setStatValue('stat-today', todayChats);
+  setStatValue('stat-avg',   avg);
+
+  renderTimelineChart(chatsData || []);
+  renderDonutChart(totalChats, totalUsers);
+}
+
+function setStatValue(id, val) {
+  const el = document.getElementById(id);
+  el.textContent = val;
+  el.classList.remove('skeleton');
+  el.style.height = ''; el.style.width = '';
+}
+
+async function loadUsers() {
+  const { data, error } = await sb.from('users').select('*').order('created_at', { ascending: false });
+  if (error) { console.warn(error.message); return; }
+  allUsers = data || [];
+  renderUsersTable(allUsers);
+}
+
+async function loadChats() {
+  const { data, error } = await sb.from('chats').select('*').order('created_at', { ascending: false }).limit(200);
+  if (error) { console.warn(error.message); return; }
+  allChats = data || [];
+  renderChatsTable(allChats);
+  renderRecentChats(allChats.slice(0, 8));
+}
+
+/* ================================================
+   RENDER TABLES
+   ================================================ */
+function renderUsersTable(users) {
+  const tbody = document.getElementById('users-tbody');
+  if (!users.length) { tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><div class="icon">👤</div>No users found</div></td></tr>'; return; }
+
+  // Count chats per user
+  const chatCounts = {};
+  allChats.forEach(c => { chatCounts[c.user_id] = (chatCounts[c.user_id] || 0) + 1; });
+
+  tbody.innerHTML = users.map(u => `
+    <tr>
+      <td style="font-family:monospace;font-size:0.75rem;color:var(--text-muted)">${u.id?.slice(0,12)}…</td>
+      <td>${sanitize(u.email || '—')}</td>
+      <td>${sanitize(u.name || '—')}</td>
+      <td>${formatDate(u.created_at)}</td>
+      <td>${chatCounts[u.id] || 0}</td>
+      <td>
+        <button class="action-btn danger" onclick="confirmDelete('user','${u.id}','${sanitize(u.email||'')}')">Delete</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function renderChatsTable(chats) {
+  const tbody = document.getElementById('chats-tbody');
+  if (!chats.length) { tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state"><div class="icon">💬</div>No conversations yet</div></td></tr>'; return; }
+  tbody.innerHTML = chats.map(c => `
+    <tr class="conv-row">
+      <td style="font-family:monospace;font-size:0.75rem;color:var(--text-muted)">${(c.user_id||'').slice(0,10)}…</td>
+      <td>${sanitize((c.user_message||'').slice(0,60))}${(c.user_message||'').length>60?'…':''}</td>
+      <td class="conv-response-preview">${sanitize((c.ai_response||'').slice(0,60))}${(c.ai_response||'').length>60?'…':''}</td>
+      <td>${formatDate(c.created_at)}</td>
+      <td>
+        <button class="action-btn danger" onclick="confirmDelete('chat','${c.id}','this message')">Delete</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function renderRecentChats(chats) {
+  const tbody = document.getElementById('recent-chats-tbody');
+  if (!chats.length) { tbody.innerHTML = '<tr><td colspan="4"><div class="empty-state"><div class="icon">💬</div>No conversations yet</div></td></tr>'; return; }
+  tbody.innerHTML = chats.map(c => `
+    <tr>
+      <td style="font-size:0.75rem;color:var(--text-muted)">${(c.user_id||'').slice(0,10)}…</td>
+      <td>${sanitize((c.user_message||'').slice(0,50))}${(c.user_message||'').length>50?'…':''}</td>
+      <td class="conv-response-preview">${sanitize((c.ai_response||'').slice(0,60))}…</td>
+      <td>${formatDate(c.created_at)}</td>
+    </tr>
+  `).join('');
+}
+
+/* ================================================
+   CHARTS
+   ================================================ */
+const chartDefaults = {
+  color: '#9898b8',
+  plugins: { legend: { labels: { color: '#9898b8', font: { family: 'DM Sans' } } } }
+};
+
+function renderTimelineChart(chatsData) {
+  if (charts.timeline) charts.timeline.destroy();
+  const days = 7;
+  const labels = [];
+  const counts = [];
+  for (let i = days-1; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const str = d.toISOString().slice(0,10);
+    labels.push(d.toLocaleDateString('en',{month:'short',day:'numeric'}));
+    counts.push(chatsData.filter(c => (c.created_at||'').slice(0,10) === str).length);
+  }
+  const ctx = document.getElementById('chart-timeline').getContext('2d');
+  charts.timeline = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Chats',
+        data: counts,
+        borderColor: '#7c3aed',
+        backgroundColor: 'rgba(124,58,237,0.1)',
+        fill: true,
+        tension: 0.4,
+        pointBackgroundColor: '#7c3aed',
+        pointRadius: 4
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#9898b8' }, grid: { color: 'rgba(255,255,255,0.04)' } },
+        y: { ticks: { color: '#9898b8', stepSize: 1 }, grid: { color: 'rgba(255,255,255,0.04)' }, beginAtZero: true }
+      }
+    }
+  });
+}
+
+function renderDonutChart(chats, users) {
+  if (charts.donut) charts.donut.destroy();
+  const ctx = document.getElementById('chart-donut').getContext('2d');
+  charts.donut = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Total Chats', 'Total Users', 'Other'],
+      datasets: [{
+        data: [chats, users, Math.max(0, 100 - chats - users)],
+        backgroundColor: ['rgba(124,58,237,0.7)','rgba(6,182,212,0.7)','rgba(30,30,60,0.7)'],
+        borderColor: ['#7c3aed','#06b6d4','rgba(30,30,60,0.3)'],
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      cutout: '65%',
+      plugins: { legend: { labels: { color: '#9898b8', font: { family: 'DM Sans' } } } }
+    }
+  });
+}
+
+function renderAnalyticsCharts() {
+  renderBarChart();
+  renderTopUsersChart();
+  computeAnalytics();
+}
+
+function renderBarChart() {
+  if (charts.bar) charts.bar.destroy();
+  const days = 30;
+  const labels = [];
+  const counts = [];
+  for (let i = days-1; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const str = d.toISOString().slice(0,10);
+    labels.push(str.slice(5));
+    counts.push(allChats.filter(c => (c.created_at||'').slice(0,10) === str).length);
+  }
+  const ctx = document.getElementById('chart-bar').getContext('2d');
+  charts.bar = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Chats',
+        data: counts,
+        backgroundColor: 'rgba(6,182,212,0.5)',
+        borderColor: '#06b6d4',
+        borderWidth: 1,
+        borderRadius: 4
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#9898b8', maxTicksLimit: 10 }, grid: { color: 'rgba(255,255,255,0.04)' } },
+        y: { ticks: { color: '#9898b8', stepSize: 1 }, grid: { color: 'rgba(255,255,255,0.04)' }, beginAtZero: true }
+      }
+    }
+  });
+}
+
+function renderTopUsersChart() {
+  if (charts.users) charts.users.destroy();
+  const counts = {};
+  allChats.forEach(c => { counts[c.user_id] = (counts[c.user_id] || 0) + 1; });
+  const sorted = Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const ctx = document.getElementById('chart-users').getContext('2d');
+  charts.users = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: sorted.map(([id]) => id.slice(0,8)+'…'),
+      datasets: [{
+        label: 'Chats',
+        data: sorted.map(([,v]) => v),
+        backgroundColor: 'rgba(244,114,182,0.5)',
+        borderColor: '#f472b6',
+        borderWidth: 1,
+        borderRadius: 4
+      }]
+    },
+    options: {
+      responsive: true,
+      indexAxis: 'y',
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#9898b8' }, grid: { color: 'rgba(255,255,255,0.04)' }, beginAtZero: true },
+        y: { ticks: { color: '#9898b8' }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+function computeAnalytics() {
+  // Peak day
+  const dayCounts = {};
+  allChats.forEach(c => {
+    const d = (c.created_at||'').slice(0,10);
+    dayCounts[d] = (dayCounts[d]||0) + 1;
+  });
+  const peak = Object.entries(dayCounts).sort((a,b)=>b[1]-a[1])[0];
+  document.getElementById('peak-day').textContent = peak ? peak[1] + ' chats' : '—';
+
+  // Streak
+  const sortedDays = Object.keys(dayCounts).sort();
+  let streak = 0; let maxStreak = 0; let prevDate = null;
+  sortedDays.forEach(d => {
+    if (prevDate) {
+      const diff = (new Date(d) - new Date(prevDate)) / 86400000;
+      if (diff === 1) streak++; else streak = 1;
+    } else { streak = 1; }
+    maxStreak = Math.max(maxStreak, streak);
+    prevDate = d;
+  });
+  document.getElementById('peak-streak').textContent = maxStreak + ' days';
+
+  // Avg message length
+  const total = allChats.reduce((s,c)=>s+(c.user_message||'').length,0);
+  document.getElementById('avg-length').textContent = allChats.length ? Math.round(total/allChats.length) : '—';
+
+  // Sessions today
+  const today = new Date().toISOString().slice(0,10);
+  const todaySessions = new Set(allChats.filter(c=>(c.created_at||'').slice(0,10)===today).map(c=>c.chat_session_id||c.user_id)).size;
+  document.getElementById('sessions-today').textContent = todaySessions;
+}
+
+/* ================================================
+   DELETE
+   ================================================ */
+function confirmDelete(type, id, label) {
+  document.getElementById('confirm-title').textContent   = 'Delete ' + (type === 'user' ? 'User' : 'Message');
+  document.getElementById('confirm-message').textContent = `Are you sure you want to delete "${label}"? This action cannot be undone.`;
+  confirmCallback = () => doDelete(type, id);
+  document.getElementById('confirm-modal').classList.remove('hidden');
+}
+function closeConfirm() { document.getElementById('confirm-modal').classList.add('hidden'); confirmCallback = null; }
+function executeConfirm() { if (confirmCallback) confirmCallback(); closeConfirm(); }
+
+async function doDelete(type, id) {
+  const table = type === 'user' ? 'users' : 'chats';
+  const { error } = await sb.from(table).delete().eq('id', id);
+  if (error) return showToast('Delete failed: ' + error.message, 'error', '❌');
+  showToast(`${type === 'user' ? 'User' : 'Message'} deleted`, 'success', '🗑️');
+  refreshData();
+}
+
+/* ================================================
+   TABLE SEARCH
+   ================================================ */
+function filterTable(tbodyId, q, colIndices) {
+  const rows = document.getElementById(tbodyId).querySelectorAll('tr');
+  const lq = q.toLowerCase();
+  rows.forEach(row => {
+    const cells = row.querySelectorAll('td');
+    const match = colIndices.some(i => cells[i]?.textContent.toLowerCase().includes(lq));
+    row.style.display = (!q || match) ? '' : 'none';
+  });
+}
+
+/* ================================================
+   HELPERS
+   ================================================ */
+function sanitize(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function formatDate(str) {
+  if (!str) return '—';
+  try { return new Date(str).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}); }
+  catch { return str; }
+}
+function showToast(msg, type='info', icon='ℹ️') {
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.innerHTML = `<span>${icon}</span><span>${sanitize(msg)}</span>`;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+</script>
+</body>
+</html>
